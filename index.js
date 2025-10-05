@@ -8,7 +8,9 @@ import { disassemble } from "./lib/disassemble.js";
 import { format } from "./lib/format.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const pkg = JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf8"));
+const pkg = JSON.parse(
+  readFileSync(resolve(__dirname, "package.json"), "utf8"),
+);
 
 function displayHelp() {
   console.log("Usage:");
@@ -37,6 +39,11 @@ function displayVersion() {
   console.log(`Author: 0xSynon`);
 }
 
+function displayOpcodes(bytecode) {
+  const disassembled = disassemble(bytecode);
+  console.log(format(disassembled));
+}
+
 async function main() {
   const args = Array.from(process.argv.slice(2));
 
@@ -51,10 +58,13 @@ async function main() {
     }
     try {
       if (args.includes("-r") || args.includes("--rpc-url")) {
-        const flagIndex = args.findIndex(a => a === '-r' || a === '--rpc-url');
+        const flagIndex = args.findIndex(
+          (a) => a === "-r" || a === "--rpc-url",
+        );
         if (flagIndex < 0) throw new Error("Unreachable");
         const rpcUrl = args[flagIndex + 1];
-        if (!rpcUrl) throw new Error(`Missing RPC URL after flag ${args[flagIndex]}`);
+        if (!rpcUrl)
+          throw new Error(`Missing RPC URL after flag ${args[flagIndex]}`);
         let url;
         try {
           url = new URL(rpcUrl);
@@ -69,9 +79,9 @@ async function main() {
           throw new Error(`Invalid address ${address}`);
         }
         const res = await fetch(url, {
-          method: 'POST',
+          method: "POST",
           headers: {
-            'content-type': 'application/json',
+            "content-type": "application/json",
           },
           body: JSON.stringify({
             id: 1,
@@ -84,16 +94,36 @@ async function main() {
         if (!out.result) {
           throw new Error(`RPC Call failed`);
         }
-        const bytecode = out.result.slice(2);
-        const disassembled = disassemble(bytecode);
-        console.log(format(disassembled));
+        let bytecode = out.result.slice(2);
+        if (bytecode.startsWith("ef0100") && bytecode.length === 46) {
+          const authorityAddress = "0x" + bytecode.slice(-40);
+          console.log("EIP 7702 Authority: ", authorityAddress);
+          console.log("");
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              id: 1,
+              jsonrpc: "2.0",
+              method: "eth_getCode",
+              params: [authorityAddress],
+            }),
+          });
+          const out = await res.json();
+          if (!out.result) {
+            throw new Error(`RPC Call failed`);
+          }
+          bytecode = out.result.slice(2);
+        }
+        displayOpcodes(bytecode);
         process.exit(0);
       }
     } catch (e) {
       console.log(`Error: ${e.message}`);
       process.exit(1);
     }
-
   }
 
   const chunks = [];
@@ -106,7 +136,7 @@ async function main() {
 
   process.stdin.on("end", () => {
     let bytecode = chunks.join("").trim();
-    if (bytecode.startsWith('0x')) {
+    if (bytecode.startsWith("0x")) {
       bytecode = bytecode.slice(2);
     }
     if (args.includes("--strip-init")) {
@@ -116,18 +146,19 @@ async function main() {
       }
       bytecode = bytecode.slice(index + 8);
     }
-    const disassembled = disassemble(bytecode);
-    console.log(format(disassembled));
+    displayOpcodes(bytecode);
   });
 }
 
-const isEntry = realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+const isEntry =
+  realpathSync(fileURLToPath(import.meta.url)) ===
+  realpathSync(process.argv[1]);
 
 if (isEntry) {
-  main().catch(e => {
+  main().catch((e) => {
     console.error(e);
     process.exit(1);
   });
 }
 
-export { disassemble, format }
+export { disassemble, format };

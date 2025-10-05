@@ -1,6 +1,6 @@
 {
   "name": "bc2oc",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "type": "module",
   "main": "index.js",
   "license": "MIT",
@@ -17,6 +17,5 @@
   },
   "author": "0xSynon <dev@devhunt.eu>",
   "repository": "github:0xSynon/bc2oc",
-  "main": "index.js",
   "bin": "index.js"
 }
