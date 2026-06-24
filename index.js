@@ -5,11 +5,10 @@ const { format } = require('./lib/format');
 
 function displayHelp() {
   console.log('Usage:');
-  console.log('  huffc contract.huff --bytecode | bc2oc [options] # Convert bytecode to opcodes');
-  console.log('  bc2oc                                            # Display this help message');
-  console.log('');
-  console.log('Options:');
-  console.log('  --strip-init           Convert initialization code to runtime');
+  console.log('  echo 0x6080604052 | bc2oc                          # Convert bytecode to opcodes');
+  console.log('  echo 6080604052 | bc2oc                            # 0x-prefix is optional');
+  console.log('  cast code $SOME_CONTRACT_ADDRESS | bc2oc           # Pipe from anything');
+  console.log('  bc2oc                                              # Display this help message');
   console.log('');
 }
 
@@ -18,9 +17,6 @@ function main() {
     displayHelp();
     process.exit(0);
   }
-
-  process.argv.shift();
-  process.argv.shift();
 
   const chunks = [];
   process.stdin.on('readable', () => {
@@ -31,13 +27,9 @@ function main() {
   });
 
   process.stdin.on('end', () => {
-    let bytecode = chunks.join('');
-    if (process.argv.includes('--strip-init')) {
-      const index = bytecode.indexOf('3d393df3');
-      if (index === -1) {
-        throw new Error('Could not locate initialization');
-      }
-      bytecode = bytecode.slice(index + 8);
+    let bytecode = chunks.join('').trim();
+    if (bytecode.startsWith('0x')) {
+      bytecode = bytecode.slice(2);
     }
     const disassembled = disassemble(bytecode);
     console.log(format(disassembled));
@@ -45,10 +37,10 @@ function main() {
 }
 
 if (require.main === module) {
-    main();
+  main();
 } else {
-    module.exports = {
-      disassemble,
-      format,
-    };
+  module.exports = {
+    disassemble,
+    format,
+  };
 }
